@@ -49,7 +49,7 @@
 ## 2. 最终目录结构（学习终点）
 
 ```
-lang-chain-graph-pj/
+sifang-edu-agent/
 ├── plan.md                     # 本计划
 ├── pyproject.toml              # 依赖 + 工程配置
 ├── .env.example                # 环境变量模板
@@ -72,7 +72,8 @@ lang-chain-graph-pj/
 │   │   │   ├── tools.py        # 工具调用
 │   │   │   ├── clarify.py      # 澄清/推荐
 │   │   │   ├── handoff.py      # 人工转接
-│   │   │   └── synthesize.py   # 回复合成
+│   │   │   ├── synthesize.py   # 回复合成
+│   │   │   └── guard.py        # 输入输出审核/敏感拦截（Step 8.3）
 │   │   └── workflow.py         # 组装图 + 路由函数
 │   ├── core/
 │   │   ├── llm.py              # LLM 工厂（模型路由）
@@ -80,6 +81,9 @@ lang-chain-graph-pj/
 │   │   └── logging.py          # 日志
 │   ├── tools/
 │   │   └── business.py         # @tool 业务工具
+│   ├── repositories/
+│   │   ├── base.py             # Repository 接口（Step 6.2）
+│   │   └── mock.py             # 内存假数据实现（Step 6.2）
 │   ├── rag/
 │   │   ├── data.py             # FAQ/文档数据
 │   │   └── retriever.py        # 向量化 + 检索
@@ -88,7 +92,8 @@ lang-chain-graph-pj/
 │   │   ├── tracing.py          # Langfuse
 │   │   └── rate_limit.py       # Redis 限流
 │   └── schemas/
-│       └── chat.py             # 请求/响应模型
+│       ├── chat.py             # 请求/响应模型
+│       └── intent.py           # 意图识别结构化输出（Step 1.2）
 ├── tests/                      # 测试
 └── evals/                      # 评估集
 ```
@@ -166,7 +171,7 @@ lang-chain-graph-pj/
 - **验证**：异步调用 `llm.ainvoke("你好")` 返回 `AIMessage`
 
 #### Step 1.2 结构化输出
-- **手敲**：`Intent` 模型（Pydantic），`model.with_structured_output(Intent)`
+- **手敲**：`src/app/schemas/intent.py`（`Intent` Pydantic 模型），`model.with_structured_output(Intent)`
 - **核心概念**：Pydantic 约束 LLM 输出、`Literal` 枚举意图、置信度字段、模型如何"按 schema 回答"
 - **验证**：输入"我要退课"，得到 `Intent(intent="refund", confidence=...)`
 
@@ -225,7 +230,7 @@ lang-chain-graph-pj/
 #### Step 3.3 流式输出 SSE
 - **手敲**：`/chat/stream` 端点
 - **核心概念**：`astream`、`stream_mode`、SSE 协议、节点级进度推送
-- **验证**：流式请求能逐步看到"意图识别中 → 检索中 → 回复中"
+- **验证**：流式请求能逐步看到"意图识别中 → 回复中"（阶段 5 加入检索节点后变为三步）
 
 ---
 
@@ -261,7 +266,7 @@ lang-chain-graph-pj/
 
 #### Step 5.2 向量化与检索
 - **手敲**：`src/app/rag/retriever.py`
-- **核心概念**：embedding、相似度检索、`retriever.ainvoke`、内存向量库 → pgvector 的演进
+- **核心概念**：embedding、相似度检索、`retriever.ainvoke`、内存向量库（langchain_core 自带 `InMemoryVectorStore`，零依赖）→ pgvector（`langchain-postgres`）的演进
 - **验证**：查"退费政策"能召回相关 FAQ 片段
 
 #### Step 5.3 澄清/推荐流（教培特色）
@@ -286,7 +291,7 @@ lang-chain-graph-pj/
 - **验证**：直接调用工具函数返回结果，`tool.args_schema` 可见
 
 #### Step 6.2 Repository 抽象 + Mock 数据
-- **手敲**：`Repository` 接口 + SQLite/内存假数据
+- **手敲**：`src/app/repositories/base.py`（`Repository` 接口）+ `src/app/repositories/mock.py`（内存假数据）
 - **核心概念**：仓储模式、业务数据与工具解耦、假数据造真
 - **验证**：`repo.lookup_order(...)` 返回逼真的假数据
 
@@ -317,9 +322,9 @@ lang-chain-graph-pj/
 - **验证**：坐席"同意转人工"后图继续走完
 
 #### Step 7.3 /chat/resume 接口 + 待审队列
-- **手敲**：`/chat/resume` 端点
-- **核心概念**：坐席恢复入口、待审会话如何被查询
-- **验证**：停住的会话能通过接口恢复
+- **手敲**：`/chat/resume` 端点 + 自建待审记录（`pending_reviews` 表，或扫描 checkpoint 的 `__interrupt__`）
+- **核心概念**：坐席恢复入口；注意 **LangGraph 没有内置"待审队列"**——哪些 thread 停在 interrupt 需要自己记录（如落一张表），或用 `get_state` 检查 `__interrupt__`
+- **验证**：停住的会话能通过接口恢复，待审列表能查到它
 
 ---
 
@@ -338,7 +343,7 @@ lang-chain-graph-pj/
 - **验证**：超限请求被 429 拦截
 
 #### Step 8.3 安全：敏感拦截 / PII 脱敏
-- **手敲**：输入输出审核节点/工具
+- **手敲**：`src/app/graph/nodes/guard.py`（输入输出审核节点）
 - **核心概念**：Prompt Injection、就业承诺/贷款话术拦截、个人信息脱敏
 - **验证**：诱导贷款的话术被拦截或转人工
 
@@ -383,5 +388,6 @@ lang-chain-graph-pj/
 - Python ≥ 3.11
 - `langchain >= 1.4, < 2.0`、`langchain-openai >= 1.0`
 - `langgraph >= 1.2, < 2.0`、`langgraph-checkpoint-postgres >= 2.0`
-- `fastapi`、`uvicorn[standard]`、`pydantic-settings`、`redis`、`psycopg[binary,pool]`、`langfuse`
+- `fastapi`、`uvicorn[standard]`、`pydantic-settings`、`redis`、`psycopg[binary,pool]`、`langchain-postgres`、`langfuse`、`ragas`
 - 开发：`pytest`、`pytest-asyncio`、`ruff`、`mypy`
+- 工具链：`uv`
