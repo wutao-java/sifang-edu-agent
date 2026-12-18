@@ -27,7 +27,7 @@
   - `langgraph >= 1.2, < 2.0`
   - `langgraph-checkpoint-postgres >= 2.0`
   - `fastapi`、`uvicorn[standard]`、`pydantic-settings`、`redis`、`psycopg[binary,pool]`、`langfuse`
-- 包管理用 **uv**：`uv sync` / `uv run`，不要用 `pip install` 直接装依赖。
+- 环境管理用 **conda**：先 `conda activate sifang-edu` 再操作，依赖装进该环境；不要装到 base 或其他环境。
 - **禁止随意升级主版本**，尤其禁止生成 LangChain 0.x / LangGraph 0.x 的旧 API 代码。
 
 ### 2.2 禁止项（红线）
@@ -119,7 +119,7 @@
 - **pytest**：`asyncio_mode = "auto"`、`pythonpath = ["src"]`。
 - **mock LLM**：图集成测试用 mock 模型，不依赖真实 API/网络。
 - **验收**：每个阶段产出必须「可运行、可验证」，对应 `plan.md` 每步的「验证」栏。
-- **提交前**：跑 `uv run ruff check` + `uv run mypy` + `uv run pytest` 全绿。
+- **提交前**：跑 `ruff check` + `mypy` + `python -m pytest` 全绿。
 
 ---
 
