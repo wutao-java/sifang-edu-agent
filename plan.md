@@ -146,8 +146,8 @@ sifang-edu-agent/
 
 #### Step 0.1 初始化项目
 - **手敲**：`pyproject.toml`、`.gitignore`、目录骨架
-- **核心概念**：uv 依赖管理、`src/` 布局、`requires-python >= 3.11`、依赖版本范围
-- **验证**：`uv sync` 成功，`uv run python -c "import langgraph"` 不报错
+- **核心概念**：conda 环境管理、`src/` 布局、`requires-python >= 3.11`、依赖版本范围
+- **验证**：`conda create -n sifang-edu python=3.11` 建好环境并装齐依赖，`python -c "import langgraph"` 不报错
 
 #### Step 0.2 配置管理
 - **手敲**：`src/app/config.py`、`.env.example`
@@ -350,12 +350,12 @@ sifang-edu-agent/
 #### Step 8.4 评估
 - **手敲**：`evals/` 下 Ragas + golden set
 - **核心概念**：评测集、忠实度/相关性指标、prompt 变更回归
-- **验证**：`uv run evals/...` 输出评估分数
+- **验证**：`python evals/...` 输出评估分数
 
 #### Step 8.5 测试与 CI
 - **手敲**：`tests/` 单元测试 + 图集成测试 + ruff/mypy
 - **核心概念**：pytest、mock LLM、图快照测试、静态检查
-- **验证**：`uv run pytest` 全绿
+- **验证**：`python -m pytest` 全绿
 
 ---
 
@@ -390,4 +390,4 @@ sifang-edu-agent/
 - `langgraph >= 1.2, < 2.0`、`langgraph-checkpoint-postgres >= 2.0`
 - `fastapi`、`uvicorn[standard]`、`pydantic-settings`、`redis`、`psycopg[binary,pool]`、`langchain-postgres`、`langfuse`、`ragas`
 - 开发：`pytest`、`pytest-asyncio`、`ruff`、`mypy`
-- 工具链：`uv`
+- 工具链：conda（项目环境 `sifang-edu`）
